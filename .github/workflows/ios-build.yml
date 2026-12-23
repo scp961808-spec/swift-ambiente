@@ -1,0 +1,43 @@
+name: iOS Build & Test (Swift Ambient Pro iPad)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: SwiftAmbientPro-iPad
+jobs:
+  test-and-build-ios:
+    runs-on: macos-14
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Show Xcode and Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Run SwiftPM unit tests
+        run: swift test --enable-code-coverage
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build iPad ARM64 Release
+        run: |
+          xcodebuild -project SwiftAmbientPro-iPad.xcodeproj -scheme SwiftAmbientPro-iPad -configuration Release -sdk iphoneos -arch arm64 CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/build/Release-iphoneos" build
+      - name: Package IPA and checksum
+        run: |
+          mkdir -p Payload dist
+          cp -R build/Release-iphoneos/SwiftAmbientPro-iPad.app Payload/
+          zip -r dist/SwiftAmbientPro-iPad-1.0.2-build3.ipa Payload/
+          shasum -a 256 dist/SwiftAmbientPro-iPad-1.0.2-build3.ipa > dist/SHA256.txt
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwiftAmbientPro-iPad-1.0.2-build3-IPA
+          path: SwiftAmbientPro-iPad/dist/
+          if-no-files-found: error
